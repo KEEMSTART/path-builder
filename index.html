@@ -3,527 +3,415 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15161A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Path Builder">
 <title>Path Builder</title>
 <style>
+/* Same typeface as the Retro game shelf app */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/instrument-sans@5.3.1/files/instrument-sans-latin-standard-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+
 :root {
-  --ground:   #E7ECED;
-  --surface:  #FBFCFC;
-  --sunken:   #DCE4E5;
-  --ink:      #131A1B;
-  --muted:    #5C6A6C;
-  --faint:    #8FA0A2;
-  --line:     #C6D1D2;
-  --accent:   #D95214;
-  --accent-2: #B03D08;
-  --on-accent:#FFF6F1;
-  --focus:    #1E6E7A;
-  --radius:   10px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ground:   #0E1314;
-    --surface:  #171F20;
-    --sunken:   #101718;
-    --ink:      #E4EBEB;
-    --muted:    #93A3A5;
-    --faint:    #66787A;
-    --line:     #2B3739;
-    --accent:   #FF7A3F;
-    --accent-2: #FF9666;
-    --on-accent:#1A0D06;
-    --focus:    #4FC3D2;
-  }
-}
-:root[data-theme="dark"] {
-  --ground:   #0E1314;
-  --surface:  #171F20;
-  --sunken:   #101718;
-  --ink:      #E4EBEB;
-  --muted:    #93A3A5;
-  --faint:    #66787A;
-  --line:     #2B3739;
-  --accent:   #FF7A3F;
-  --accent-2: #FF9666;
-  --on-accent:#1A0D06;
-  --focus:    #4FC3D2;
+  color-scheme: dark;
+  --ground: #15161A;
+  --ink:    #F5F6F8;
+  --mute:   #C3C7CF;
+  --paper:  rgba(255, 255, 255, .13);
+  --hair:   rgba(255, 255, 255, .2);
+  --btn:    #F5F6F8;
+  --on:     #15161A;
+  --edge:   max(20px, 3vw);
 }
 
-* { box-sizing: border-box; }
-
-/* flex/grid display rules below would otherwise defeat the hidden attribute */
+* { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-
+html { background: var(--ground); }
 body {
   margin: 0;
-  background: var(--ground);
+  min-height: 100vh;
   color: var(--ink);
-  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font: 400 16px/1.45 "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
 }
+h1, h2, p { margin: 0; }
+h1, h2 { font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-.wrap {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: clamp(1.1rem, 4vw, 2.5rem) clamp(0.9rem, 4vw, 1.75rem) 3.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(1.1rem, 3vw, 1.6rem);
+/* The room takes its light from a real poster: whichever case is in front. */
+#room { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--ground); }
+#room img {
+  position: absolute;
+  inset: -90px;
+  width: calc(100% + 180px);
+  height: calc(100% + 180px);
+  object-fit: cover;
+  filter: blur(60px) saturate(1.6) brightness(.85);
+  opacity: 0;
+  transition: opacity .7s;
 }
+#room img.on { opacity: 1; }
+#room::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(16, 17, 21, .5), rgba(16, 17, 21, .66)); }
 
-/* ---- masthead ---- */
-.masthead { display: flex; flex-direction: column; gap: 0.25rem; }
-.masthead h1 {
-  margin: 0;
-  font-size: clamp(1.45rem, 5vw, 1.85rem);
-  font-weight: 650;
-  letter-spacing: -0.021em;
-  text-wrap: balance;
-}
-.masthead p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-  max-width: 34rem;
-}
+.page { max-width: 1320px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) var(--edge) 56px; }
 
-/* ---- destination preview ---- */
-.preview {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0.85rem 1rem 0.95rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.tag {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.preview-url {
-  font-family: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
-  font-size: clamp(0.9rem, 2.7vw, 1.02rem);
-  line-height: 1.55;
-  word-break: break-all;
-  color: var(--ink);
-}
-.preview-link {
-  color: inherit;
+/* ---------- top of each page ---------- */
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.top h1 { font-size: clamp(26px, 4vw, 38px); padding-top: 4px; }
+.top p { color: var(--mute); margin-top: 4px; }
+/* The square in the corner that swaps between the two pages. */
+.square {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: var(--btn);
+  color: var(--on);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.15;
   text-decoration: none;
-  border-radius: 4px;
+  border-radius: 16px;
+  transition: transform .15s;
 }
-.preview-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.preview-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-.preview-url .slash { color: var(--accent); padding: 0 0.02em; }
-.preview-url .seg   { color: var(--ink); }
-.preview-url .empty { color: var(--faint); font-style: italic; }
+.square:active { transform: scale(.96); }
 
-/* ---- fields ---- */
-.fields { display: flex; flex-direction: column; gap: 0.55rem; }
-
-.row {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem;
-}
-.picker {
-  font: inherit;
-  font-size: 0.8rem;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.5rem 0.25rem;
-  max-width: 6.5rem;
-}
-.picker:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
-.picker:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.picker:disabled { background: var(--sunken); color: var(--faint); cursor: not-allowed; }
-.row .marker {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-size: 1.15rem;
-  color: var(--faint);
-  text-align: right;
-  user-select: none;
-}
-.row--base .marker {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-family: inherit;
-}
-.row.filled .marker { color: var(--accent); }
-
-input[type="text"] {
-  width: 100%;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-size: 16px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.62rem 0.7rem;
-  transition: border-color 0.12s ease, background 0.12s ease;
-}
-input[type="text"]::placeholder { color: var(--faint); }
-input[type="text"]:hover { border-color: var(--muted); }
-input[type="text"]:focus-visible,
-input[type="text"]:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-  border-color: transparent;
-}
-.row--base input { background: var(--surface); font-weight: 500; }
-.row:not(.filled) input { background: var(--sunken); }
-
-/* ---- slot count ---- */
-.slot-controls {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  gap: 0.5rem;
-  align-items: center;
-}
-.slot-controls .pair { display: flex; gap: 0.35rem; align-items: center; }
-.btn--icon {
-  width: 2.15rem;
-  height: 2.15rem;
-  padding: 0;
-  font-size: 1.15rem;
-  line-height: 1;
+/* ---------- controls ---------- */
+.b {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: var(--paper);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: transform .15s;
 }
-.slot-count {
-  font-size: 0.8rem;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-  padding-left: 0.2rem;
+.b:active { transform: scale(.97); }
+.b.ink { background: var(--btn); color: var(--on); padding-inline: 26px; }
+.b.ink[aria-disabled] { background: var(--paper); color: var(--mute); cursor: not-allowed; }
+.b.bare { background: none; color: var(--mute); padding-inline: 14px; }
+.b[disabled] { opacity: .5; cursor: not-allowed; }
+.field {
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--paper);
+  padding: 0 22px;
+  font-size: 17px;
 }
+.field::placeholder { color: var(--mute); opacity: 1; }
+.line { display: flex; gap: 8px; }
+.line .b { height: 52px; border-radius: 26px; }
 
-/* ---- presets ---- */
-.presets {
-  background: var(--sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0.85rem 0.9rem 0.95rem;
+/* ---------- lookup page ---------- */
+.find { position: relative; margin-top: 18px; }
+.find .field { height: 60px; border-radius: 30px; font-size: 20px; padding: 0 92px 0 26px; }
+.find .field::-webkit-search-cancel-button { display: none; }
+.find .b { position: absolute; right: 6px; top: 6px; background: none; color: var(--mute); }
+.keybox { margin-top: 22px; max-width: 620px; }
+.keybox p { margin-bottom: 14px; font-size: 17px; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin: 16px 0 8px; }
+.bar h2 { font-size: 22px; overflow-wrap: anywhere; }
+.kinds { display: flex; gap: 6px; border: 0; margin: 0; padding: 0; }
+.kinds label { position: relative; }
+.kinds input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kinds span { display: grid; place-items: center; height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 600; font-size: 15px; }
+.kinds input:checked + span { background: var(--btn); color: var(--on); }
+.kinds input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Shelves. Cells touch, so each row's boards join into one long shelf. */
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); overflow-x: clip; transition: opacity .15s; }
+.wall[aria-busy="true"] { opacity: .5; }
+.item {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  padding: 0 0 26px;
+  background: none;
+  text-align: left;
+  container-type: inline-size;
 }
-.chip-list {
+.item:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.stand { position: relative; display: flex; justify-content: center; padding: 30px 0 15px; --w: 77cqw; }
+.stand::after {             /* the board: a lit front lip under a darker top surface */
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 22px;
+  background:
+    linear-gradient(rgba(255,255,255,.62), rgba(255,255,255,.3)) 0 100% / 100% 1px no-repeat,
+    linear-gradient(rgba(255,255,255,.34), rgba(255,255,255,.14)) 0 100% / 100% 8px no-repeat,
+    linear-gradient(rgba(255,255,255,.02), rgba(255,255,255,.13)) 0 0 / 100% 14px no-repeat;
+}
+.item:last-child .stand::after { right: -100vw; }
+.label { padding: 11px 12px 0; }
+.label b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.label small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--mute); }
+
+/* ---------- a movie case ----------
+   A black plastic keep case: the poster sits in a clear sleeve on the front
+   and wraps round the spine. TV shows get a thicker box-set case. */
+.case { display: block; position: relative; z-index: 1; width: var(--w); aspect-ratio: 684 / 1000; perspective: 900px; perspective-origin: 50% 42%; --t: calc(var(--w) * .16); }
+.case.tv { --t: calc(var(--w) * .27); }
+.box { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 28deg)); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.front, .spine, .roof { position: absolute; background: #0B0C0E; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.front { inset: 0; padding: 1.6% 1.8% 1.6% 0; border-radius: 1px 5px 5px 1px; transform: translateZ(calc(var(--t) / 2)); }
+.sleeve { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 0 3px 3px 0; background: #1C1E23; }
+.sleeve img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.front::after {             /* hinge crease, then light sliding across the plastic */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.5) 0, rgba(255,255,255,.2) 1.2%, rgba(255,255,255,.04) 2.6%, rgba(0,0,0,.34) 4.2%, rgba(255,255,255,.12) 5.2%, transparent 7.5%),
+    linear-gradient(112deg, rgba(255,255,255,.2) 0, rgba(255,255,255,.07) 24%, transparent 24.6%, transparent 58%, rgba(255,255,255,.08) 58.6%, rgba(255,255,255,.02) 78%, transparent 78.4%);
+  background-size: 100% 100%, 160% 100%;
+  background-position: 0 0, var(--shine, 40%) 0;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), inset -1px 0 0 rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.25);
+  transition: background-position .35s cubic-bezier(.2, .8, .2, 1);
+}
+.spine { left: 50%; top: 0; bottom: 0; width: var(--t); margin-left: calc(var(--t) / -2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); overflow: hidden; border-radius: 1px; }
+.spine img { position: absolute; top: 1.4%; right: 0; height: 97.2%; width: var(--w); max-width: none; object-fit: cover; transform: scaleX(-1); }
+.spine::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(0,0,0,.72), rgba(0,0,0,.42) 45%, rgba(0,0,0,.5) 88%, rgba(255,255,255,.22) 97%, rgba(0,0,0,.4)); }
+.spine span {
+  position: absolute;
+  z-index: 2;
+  inset: 6% 0;
+  writing-mode: vertical-rl;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.preset {
-  display: inline-flex;
-  align-items: stretch;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  align-items: center;
+  justify-content: flex-start;
+  line-height: var(--t);
+  font-size: min(calc(var(--t) * .56), 20px);
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: .01em;
+  color: #fff;
+  white-space: nowrap;
   overflow: hidden;
 }
-.preset button {
-  font: inherit;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+.roof { left: 0; right: 0; top: 50%; height: var(--t); margin-top: calc(var(--t) / -2); transform: rotateX(90deg) translateZ(calc(var(--w) * 1000 / 684 / 2)); background: linear-gradient(90deg, #191B20, #34373F); }
+.floor {                    /* contact shadow on the board */
+  position: absolute;
+  left: 4%; right: -2%; bottom: -7px;
+  height: 14px;
+  background: rgba(0,0,0,.75);
+  filter: blur(6px);
+  border-radius: 50%;
 }
-.preset .val {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-size: 0.85rem;
-  padding: 0.3rem 0.55rem 0.3rem 0.7rem;
-  overflow-wrap: anywhere;
-  display: inline-flex;
-  align-items: center;
-}
-.preset .kill {
-  font-size: 0.9rem;
-  line-height: 1;
-  padding: 0 0.55rem 0 0.35rem;
-  color: var(--faint);
-  border-left: 1px solid var(--line);
-}
-.preset .kill:hover { color: var(--accent); }
-.preset button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.plain .sleeve { display: flex; align-items: flex-end; padding: 10% 10% 12% 14%; background: linear-gradient(160deg, #3A3E47, #1D1F24); }
+.plain .sleeve b { font-size: calc(var(--w) * .125); line-height: 1.05; font-weight: 700; font-stretch: 80%; overflow-wrap: anywhere; }
 
-/* ---- actions ---- */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-  padding-top: 0.15rem;
+@media (hover: hover) {
+  .item:hover { --ry: 12deg; --shine: 75%; }
 }
-.btn {
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 550;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  padding: 0.6rem 1rem;
-  cursor: pointer;
-  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
-}
-.btn:hover { border-color: var(--muted); }
-.btn:active { transform: translateY(1px); }
-.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.btn[disabled] {
-  background: var(--sunken);
-  border-color: var(--line);
-  color: var(--faint);
-  cursor: not-allowed;
-}
-.btn--go {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  padding-inline: 1.6rem;
-}
-.btn--go:hover { background: var(--accent-2); border-color: var(--accent-2); }
-.btn--go[disabled] { background: var(--sunken); border-color: var(--line); color: var(--faint); }
-.btn--quiet { background: transparent; border-color: transparent; color: var(--muted); }
-.btn--quiet:hover { color: var(--ink); border-color: var(--line); }
+.item:focus-visible { --ry: 12deg; --shine: 75%; }
+.item .case { transition: translate .35s cubic-bezier(.2, .8, .2, 1); }
+.item:hover .case, .item:focus-visible .case { translate: 0 -7px; }
 
-.status {
-  font-size: 0.8rem;
-  color: var(--faint);
-  margin-left: auto;
-}
-.status.flash { color: var(--accent); }
+.ghost .front, .ghost .spine { background: #2A2D34; }
+.ghost .sleeve { background: #33363E; }
+.ghost .label { min-height: 62px; }
 
-/* ---- TMDB lookup ---- */
-.lookup {
-  background: var(--sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0.85rem 0.9rem 0.95rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.lookup-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.target {
-  font-size: 0.8rem;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.target select {
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.25rem 0.4rem;
-}
-.target select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.say { font-size: 17px; max-width: 36rem; padding: 14px 0; }
+.more { display: flex; justify-content: center; margin-top: 10px; }
+.credit { margin-top: 44px; font-size: 14px; color: var(--mute); }
 
-.bar { display: flex; gap: 0.45rem; }
-.bar input { flex: 1 1 auto; min-width: 0; }
-.bar .btn { flex: 0 0 auto; padding-inline: 0.9rem; }
+@media (max-width: 640px) {
+  .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: calc(var(--edge) * -1); padding-inline: 8px; }
+  .stand { padding-top: 22px; --w: 80cqw; }
+  .item { padding-bottom: 18px; }
+  .item b { font-size: 14px; }
+  .label { padding: 9px 8px 0; }
+  .label small { font-size: 13px; }
+  .case { perspective: 600px; }
+  .square { width: 68px; height: 68px; font-size: 14px; border-radius: 15px; }
+  .find .field { font-size: 18px; }
+}
 
-.keysaved {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-.keysaved .btn { font-size: 0.82rem; padding: 0.25rem 0.5rem; }
+/* ---------- path builder page ---------- */
+.desk { margin-top: 26px; }
+.desk.has { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px 48px; align-items: center; }
+#pickCase { --w: 225px; padding: 6px 0 16px 16px; }
+#pickCase .case { perspective: 1200px; }
+#pickName h2 { font-size: clamp(22px, 3.4vw, 34px); overflow-wrap: anywhere; }
+#pickName p { color: var(--mute); margin-top: 3px; }
+.goes h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--mute); }
+.has .goes { margin-top: 22px; }
+.url { margin-top: 3px; min-height: 1.3em; font-size: clamp(20px, 2.9vw, 30px); font-weight: 600; line-height: 1.28; letter-spacing: -.015em; word-break: break-all; }
+.url a { text-decoration: none; color: var(--mute); }
+.url a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+.url mark { background: none; color: #fff; }
+.url .none { color: var(--mute); word-break: normal; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.told { color: var(--mute); }
 
-.results { display: flex; flex-direction: column; gap: 0.35rem; }
-.result {
-  display: grid;
-  grid-template-columns: 2.6rem 1fr auto;
-  align-items: center;
-  gap: 0.65rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.45rem 0.55rem;
-}
-.result img {
-  width: 2.6rem;
-  height: 3.9rem;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--sunken);
-  display: block;
-}
-.result .no-art {
-  width: 2.6rem;
-  height: 3.9rem;
-  border-radius: 4px;
-  background: var(--sunken);
-  border: 1px dashed var(--line);
-}
-.result .meta { min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.result .name {
-  font-weight: 550;
-  font-size: 0.94rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.result .sub {
-  font-size: 0.8rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-.result .sub b {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-weight: 600;
-  color: var(--accent);
-}
-.chip {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.05rem 0.4rem;
-  color: var(--muted);
-  background: var(--sunken);
-}
-.result .btn { font-size: 0.85rem; padding: 0.4rem 0.75rem; }
+/* Base and add-on sit in one bar because they make one link. */
+.joined { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); margin-top: 30px; background: var(--paper); border-radius: 22px; }
+.part { padding: 14px 22px 10px; }
+.part + .part { border-left: 1px solid var(--hair); }
+.part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; font-weight: 600; font-size: 15px; color: var(--mute); }
+.part input { width: 100%; height: 48px; padding: 0; border: 0; background: none; font-size: 20px; font-weight: 500; outline: none; }
+.part input::placeholder { color: var(--mute); opacity: .75; }
+.part:focus-within { box-shadow: inset 0 0 0 3px var(--ink); border-radius: 22px; }
+.menu { height: 36px; max-width: 150px; border: 0; border-radius: 18px; padding: 0 10px; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 15px; }
+.menu option { color: #15161A; background: #fff; }
+.menu:disabled { opacity: .6; }
+.under { margin: 10px 4px 0; color: var(--mute); }
 
-.msg { font-size: 0.85rem; color: var(--muted); margin: 0; }
-.msg.bad { color: var(--accent); }
+.presets { margin-top: 32px; max-width: 760px; }
+.presets h2 { font-size: 20px; }
+.presets > p { margin: 4px 0 14px; color: var(--mute); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chips:empty { display: none; }
+.chip { display: inline-flex; max-width: 100%; border-radius: 23px; background: var(--paper); overflow: hidden; }
+.chip button { min-height: 46px; padding: 6px 8px 6px 20px; background: none; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.chip .drop { flex: none; width: 44px; padding: 0; display: grid; place-items: center; color: var(--mute); }
+.chip svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.chip button:focus-visible { outline-offset: -3px; border-radius: 23px; }
 
-.note {
-  font-size: 0.83rem;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  padding-top: 0.9rem;
-  margin: 0;
+@media (max-width: 640px) {
+  .desk.has { grid-template-columns: 124px minmax(0, 1fr); gap: 4px 20px; align-items: end; }
+  .has .goes { grid-column: 1 / -1; margin-top: 10px; }
+  #pickCase { --w: 112px; padding: 0 0 12px 8px; }
+  #pickName { padding-bottom: 14px; }
+  .joined { grid-template-columns: minmax(0, 1fr); margin-top: 24px; }
+  .part { padding-inline: 18px; }
+  .part + .part { border-left: 0; border-top: 1px solid var(--hair); }
 }
-.note code {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-size: 0.95em;
-  color: var(--ink);
+@media (min-width: 641px) {
+  .has #pickCase { grid-row: 1 / span 2; }
+  .has #pickName { align-self: end; }
+  .has .goes { align-self: start; margin-top: 10px; }
 }
+
+/* Picking a case carries it across to the path builder. */
+::view-transition-group(case) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, .8, .3, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div id="room" aria-hidden="true"><img alt=""><img alt=""></div>
 
-  <header class="masthead">
-    <h1>Path Builder</h1>
-    <p>Keep the shape of a URL, swap only the part that changes. Everything you type stays put between trips.</p>
-  </header>
-
-  <section class="preview">
-    <span class="tag">Destination</span>
-    <div class="preview-url" id="preview" aria-live="polite"></div>
-  </section>
-
-  <div class="fields" id="fields">
-    <div class="row row--base" id="baseRow">
-      <span class="marker">Base</span>
-      <input type="text" id="base" placeholder="www.walmart.com" inputmode="url"
-             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             aria-label="Base URL">
-      <select class="picker" id="basePicker" aria-label="Insert a preset into the base"></select>
-    </div>
-
-    <div class="slot-controls" id="slotControls">
-      <span></span>
-      <div class="pair">
-        <button class="btn btn--icon" id="addSlot" type="button" aria-label="Add a slot" title="Add a slot">+</button>
-        <button class="btn btn--icon" id="removeSlot" type="button" aria-label="Remove last slot" title="Remove last slot">&minus;</button>
-        <span class="slot-count" id="slotCount"></span>
+<!-- Main page: TMDB lookup -->
+<main id="lookupPage">
+  <div class="page">
+    <header class="top">
+      <div>
+        <h1>Find a movie or show</h1>
+        <p>Pick a case and its ID goes into your path builder.</p>
       </div>
-    </div>
+      <a class="square" id="toBuilder" href="#builder">Path builder</a>
+    </header>
 
-    <div class="slot-controls">
-      <span></span>
-      <label class="target" for="target">Send TMDB IDs to
-        <select id="target"></select>
-      </label>
-    </div>
+    <form class="find" id="searchForm" role="search">
+      <input class="field" type="search" id="q" placeholder="Search by title" enterkeyhint="search"
+             autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search by title">
+      <button class="b" id="wipe" type="button" hidden>Clear</button>
+    </form>
+
+    <form class="keybox" id="keyBox" hidden>
+      <p id="keyText"></p>
+      <div class="line">
+        <input class="field" type="password" id="key" placeholder="TMDB API key" autocomplete="off" autocapitalize="off"
+               autocorrect="off" spellcheck="false" aria-label="TMDB API key">
+        <button class="b ink" type="submit">Save key</button>
+      </div>
+    </form>
+
+    <section id="shelfSection" aria-live="polite">
+      <div class="bar">
+        <h2 id="shelfTitle">Trending this week</h2>
+        <fieldset class="kinds" aria-label="Show">
+          <label><input type="radio" name="kind" value="all" checked><span>All</span></label>
+          <label><input type="radio" name="kind" value="movie"><span>Movies</span></label>
+          <label><input type="radio" name="kind" value="tv"><span>TV</span></label>
+        </fieldset>
+      </div>
+      <p class="say" id="say" hidden></p>
+      <div class="wall" id="shelf"></div>
+      <div class="more"><button class="b" id="more" type="button" hidden>Show more</button></div>
+    </section>
+
+    <p class="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
   </div>
+</main>
 
-  <div class="actions">
-    <button class="btn btn--go" id="go">Go</button>
-    <button class="btn" id="copy">Copy</button>
-    <button class="btn btn--quiet" id="clear">Clear all</button>
-    <span class="status" id="status">Saved on this device</span>
+<!-- Path builder page -->
+<main id="builderPage" hidden>
+  <div class="page">
+    <header class="top">
+      <h1>Path builder</h1>
+      <a class="square" id="toLookup" href="#">TMDB lookup</a>
+    </header>
+
+    <section class="desk" id="desk">
+      <div id="pickCase" hidden></div>
+      <div id="pickName" hidden><h2></h2><p></p></div>
+      <div class="goes">
+        <h3>Destination</h3>
+        <p class="url" id="url" aria-live="polite"></p>
+        <div class="acts">
+          <a class="b ink" id="go" target="_blank" rel="noopener noreferrer">Open link</a>
+          <button class="b" id="copy" type="button">Copy</button>
+          <button class="b bare" id="clear" type="button">Clear both</button>
+          <span class="told" id="told" role="status"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="joined" aria-label="Build the link">
+      <div class="part">
+        <div class="part-head">
+          <label for="base">Base</label>
+          <select class="menu" id="baseMenu" aria-label="Fill the base from a preset"></select>
+        </div>
+        <input type="text" id="base" placeholder="www.example.com/" inputmode="url"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+      <div class="part">
+        <div class="part-head"><label for="addon">Add-on</label></div>
+        <input type="text" id="addon" placeholder="Anything"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+    </section>
+    <p class="under" id="under"></p>
+
+    <section class="presets">
+      <h2>Presets</h2>
+      <p id="presetHint"></p>
+      <div class="chips" id="chips"></div>
+      <form class="line" id="presetForm">
+        <input class="field" type="text" id="presetInput" placeholder="Something you reuse" autocomplete="off"
+               autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="New preset">
+        <button class="b" type="submit">Save preset</button>
+      </form>
+    </section>
   </div>
-
-  <section class="presets">
-    <span class="tag">Presets</span>
-
-    <div class="bar">
-      <input type="text" id="presetInput" placeholder="A piece you reuse — watch, ip, dp"
-             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             aria-label="New preset">
-      <button class="btn" id="addPreset" type="button">Add</button>
-    </div>
-
-    <div class="chip-list" id="presetList" aria-live="polite"></div>
-  </section>
-
-  <section class="lookup">
-    <span class="tag">TMDB lookup</span>
-
-    <div class="bar" id="keyBar">
-      <input type="password" id="key" placeholder="Paste your TMDB API key"
-             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             aria-label="TMDB API key">
-      <button class="btn" id="saveKey" type="button">Save key</button>
-      <button class="btn btn--quiet" id="cancelKey" type="button" hidden>Cancel</button>
-    </div>
-
-    <div class="keysaved" id="keySaved" hidden>
-      <span>Key saved on this device</span>
-    </div>
-
-    <div class="bar">
-      <input type="text" id="q" placeholder="Movie or show title"
-             autocomplete="off" autocapitalize="words" spellcheck="false"
-             aria-label="Movie or show title">
-      <button class="btn" id="searchBtn" type="button">Search</button>
-    </div>
-
-    <div class="results" id="results" aria-live="polite"></div>
-  </section>
-
-  <p class="note">
-    Blank slots are skipped. A slot starting with <code>?</code>, <code>&amp;</code> or <code>#</code>
-    is attached without a slash, so query strings work too. The destination line above is a live
-    link — click it directly if a pop-up blocker ever swallows the Go button.
-  </p>
-
-</div>
+</main>
 
 <script>
 (function () {
@@ -531,7 +419,23 @@ input[type="text"]:focus {
 
   /* Bumped on every deploy. A home-screen copy can sit on a cached file for a
      long time, so the page checks for a newer build and reloads itself once. */
-  var BUILD_STAMP = "2026-08-13-05";
+  var BUILD_STAMP = "2026-12-24-02";
+
+  /* Refreshing a local file, Chrome now and then hands the page empty storage for
+     that one load, as if the key and presets were gone. The next load is fine, so
+     take it straight away. Only after a refresh, and never twice in a row;
+     window.name is the one flag that survives. */
+  if (location.protocol === "file:") {
+    try {
+      var visit = performance.getEntriesByType("navigation")[0];
+      if (visit && visit.type === "reload" && !localStorage.length && window.name !== "pathbuilder.retry") {
+        window.name = "pathbuilder.retry";
+        location.reload();
+        return;
+      }
+    } catch (e) { /* storage is blocked: carry on without it */ }
+    if (window.name === "pathbuilder.retry") window.name = "";
+  }
 
   function checkForUpdate() {
     if (location.protocol !== "http:" && location.protocol !== "https:") return;
@@ -552,719 +456,618 @@ input[type="text"]:focus {
     })["catch"](function () { /* offline or blocked: carry on with this copy */ });
   }
 
-  var MIN_SLOTS = 1;
-  var MAX_SLOTS = 12;
-  var DEFAULT_SLOTS = 3;
-  var KEY = "pathbuilder.v1";
+  function $(id) { return document.getElementById(id); }
 
-  /* Phone home-screen niceties: the head is not always ours to write. */
-  function meta(name, content) {
-    if (document.querySelector('meta[name="' + name + '"]')) return;
-    var m = document.createElement("meta");
-    m.name = name;
-    m.content = content;
-    document.head.appendChild(m);
+  function make(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
   }
-  meta("viewport", "width=device-width, initial-scale=1, viewport-fit=cover");
-  meta("apple-mobile-web-app-capable", "yes");
-  meta("apple-mobile-web-app-title", "Path Builder");
-  meta("mobile-web-app-capable", "yes");
 
-  var fields = document.getElementById("fields");
-  var baseInput = document.getElementById("base");
-  var baseRow = document.getElementById("baseRow");
-  var preview = document.getElementById("preview");
-  var goBtn = document.getElementById("go");
-  var copyBtn = document.getElementById("copy");
-  var clearBtn = document.getElementById("clear");
-  var status = document.getElementById("status");
-  var slotControls = document.getElementById("slotControls");
-  var addSlotBtn = document.getElementById("addSlot");
-  var removeSlotBtn = document.getElementById("removeSlot");
-  var slotCount = document.getElementById("slotCount");
-  var target = document.getElementById("target");
-  var basePicker = document.getElementById("basePicker");
+  /* ---------- the two pages ----------
+     Both live in this file. "#builder" is the path builder, anything else is
+     the lookup, so the browser's back button moves between them. */
 
-  var slots = [];        /* { row, input, picker } for each path segment */
-  var destination = null; /* the live link shown in the preview, or null */
+  var lookupPage = $("lookupPage");
+  var builderPage = $("builderPage");
+  var pickCase = $("pickCase");
+  var lookupScroll = 0;
+  var calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
-  /* ---------- slots ---------- */
+  function onBuilder() { return !builderPage.hidden; }
 
-  function addSlot(value) {
-    if (slots.length >= MAX_SLOTS) return null;
+  function showPage(name) {
+    var builder = name === "builder";
+    if (builder === onBuilder()) return;
+    if (builder) lookupScroll = window.pageYOffset;
+    lookupPage.hidden = builder;
+    builderPage.hidden = !builder;
+    document.title = builder ? "Path builder" : "TMDB lookup";
+    window.scrollTo(0, builder ? 0 : lookupScroll);
+    if (builder) light(picked && picked.poster);
+    else { startShelf(); lightFromShelf(); }
+  }
 
-    var row = document.createElement("div");
-    row.className = "row";
+  function pageFromHash() {
+    return /^#(builder|s=)/.test(location.hash) ? "builder" : "lookup";
+  }
 
-    var marker = document.createElement("span");
-    marker.className = "marker";
-    marker.textContent = "/";
-
-    var input = document.createElement("input");
-    input.type = "text";
-    input.value = value || "";
-    input.setAttribute("inputmode", "url");
-    input.setAttribute("autocomplete", "off");
-    input.setAttribute("autocapitalize", "off");
-    input.setAttribute("autocorrect", "off");
-    input.setAttribute("spellcheck", "false");
-
-    input.addEventListener("input", function () { render(); save(); });
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); go(); }
-    });
-    /* Touching a slot aims the shared target at it, so a preset or an ID
-       lands where the user is already working. */
-    input.addEventListener("focus", function () {
-      var idx = -1;
-      for (var i = 0; i < slots.length; i++) {
-        if (slots[i].input === input) { idx = i; break; }
+  function goTo(name, box) {
+    function swap() {
+      if (box) {
+        box.style.viewTransitionName = "";
+        pickCase.style.viewTransitionName = "case";
       }
-      if (idx >= 0) target.value = String(idx);
-    });
-
-    var picker = makePicker(input);
-
-    row.appendChild(marker);
-    row.appendChild(input);
-    row.appendChild(picker);
-    fields.insertBefore(row, slotControls);
-
-    slots.push({ row: row, input: input, picker: picker });
-    fillPicker(picker);
-    return input;
-  }
-
-  function removeLastSlot() {
-    if (slots.length <= MIN_SLOTS) return false;
-    var last = slots.pop();
-    var hadText = !!last.input.value.trim();
-    last.row.remove();
-    return hadText;
-  }
-
-  function setSlotCount(n) {
-    n = Math.max(MIN_SLOTS, Math.min(MAX_SLOTS, n));
-    while (slots.length < n) addSlot("");
-    while (slots.length > n) slots.pop().row.remove();
-  }
-
-  function labelSlots() {
-    for (var i = 0; i < slots.length; i++) {
-      slots[i].input.setAttribute("aria-label", "Path part " + (i + 1));
-      slots[i].input.placeholder = i === 0 ? "ip" : "";
+      showPage(name);
+      if (box) go.focus({ preventScroll: true });
     }
-    slotCount.textContent = slots.length + (slots.length === 1 ? " slot" : " slots");
-    addSlotBtn.disabled = slots.length >= MAX_SLOTS;
-    removeSlotBtn.disabled = slots.length <= MIN_SLOTS;
-  }
+    try {
+      history.pushState(null, "", name === "builder" ? builderHash() : location.pathname + location.search);
+    } catch (e) { /* sandboxed preview: the page still switches, just without history */ }
 
-  /* ---------- preset pickers ----------
-     Every row carries its own menu, so a preset goes straight into the row it
-     belongs to. The menu is an action, not a setting: it snaps back to its
-     label once a value has been placed. */
-
-  function slotLabel(input) {
-    if (input === baseInput) return "base";
-    for (var i = 0; i < slots.length; i++) {
-      if (slots[i].input === input) return "slot " + (i + 1);
-    }
-    return "slot";
-  }
-
-  function makePicker(input) {
-    var picker = document.createElement("select");
-    picker.className = "picker";
-    wirePicker(picker, input);
-    return picker;
-  }
-
-  function wirePicker(picker, input) {
-    picker.addEventListener("change", function () {
-      var value = picker.value;
-      picker.selectedIndex = 0;
-      if (!value) return;
-      input.value = value;
-      render();
-      save();
-      flash(value + " → " + slotLabel(input));
-    });
-  }
-
-  function fillPicker(picker) {
-    picker.textContent = "";
-
-    var head = document.createElement("option");
-    head.value = "";
-    head.textContent = presets.length ? "Preset…" : "No presets";
-    picker.appendChild(head);
-
-    for (var i = 0; i < presets.length; i++) {
-      var opt = document.createElement("option");
-      opt.value = presets[i];
-      opt.textContent = presets[i];
-      picker.appendChild(opt);
-    }
-
-    picker.selectedIndex = 0;
-    picker.disabled = !presets.length;
-  }
-
-  function fillAllPickers() {
-    fillPicker(basePicker);
-    for (var i = 0; i < slots.length; i++) fillPicker(slots[i].picker);
-  }
-
-  /* ---------- URL assembly ---------- */
-
-  function normalizeBase(raw) {
-    var b = String(raw || "").trim();
-    if (!b) return "";
-    b = b.replace(/^\/+/, "");
-    if (!/^[a-z][a-z0-9+.\-]*:\/\//i.test(b)) b = "https://" + b;
-    return b.replace(/\/+$/, "");
-  }
-
-  function normalizeSeg(raw) {
-    var s = String(raw || "").trim();
-    if (!s) return null;
-    var attached = /^[?&#]/.test(s);
-    if (!attached) s = s.replace(/^\/+|\/+$/g, "");
-    s = s.replace(/\s+/g, "%20");
-    if (!s) return null;
-    return { attached: attached, value: s };
-  }
-
-  function parts() {
-    var out = [];
-    for (var i = 0; i < slots.length; i++) {
-      var p = normalizeSeg(slots[i].input.value);
-      if (p) out.push(p);
-    }
-    return out;
-  }
-
-  function buildUrl() {
-    var base = normalizeBase(baseInput.value);
-    if (!base) return "";
-    var url = base;
-    var ps = parts();
-    for (var i = 0; i < ps.length; i++) {
-      url += ps[i].attached ? ps[i].value : "/" + ps[i].value;
-    }
-    return url;
-  }
-
-  /* ---------- rendering ---------- */
-
-  function span(cls, text) {
-    var s = document.createElement("span");
-    s.className = cls;
-    s.textContent = text;
-    return s;
-  }
-
-  function render() {
-    var base = normalizeBase(baseInput.value);
-
-    baseRow.classList.toggle("filled", !!base);
-    for (var i = 0; i < slots.length; i++) {
-      slots[i].row.classList.toggle("filled", !!normalizeSeg(slots[i].input.value));
-    }
-    labelSlots();
-    syncTarget();
-
-    preview.textContent = "";
-    if (!base) {
-      destination = null;
-      preview.appendChild(span("empty", "Type a base URL to start"));
-      goBtn.disabled = true;
+    if (!document.startViewTransition || calm.matches) {
+      swap();
+      pickCase.style.viewTransitionName = "";
       return;
     }
-
-    goBtn.disabled = false;
-
-    /* The destination is a real link, not just text. Go clicks it, so opening
-       goes through the browser's ordinary link handling rather than a scripted
-       popup, and it stays clickable if anything blocks the button. */
-    destination = document.createElement("a");
-    destination.className = "preview-link";
-    destination.href = buildUrl();
-    destination.target = "_blank";
-    destination.rel = "noopener noreferrer";
-
-    destination.appendChild(span("seg", base));
-    var ps = parts();
-    for (var j = 0; j < ps.length; j++) {
-      if (!ps[j].attached) destination.appendChild(span("slash", "/"));
-      destination.appendChild(span("seg", ps[j].value));
-    }
-    preview.appendChild(destination);
+    if (box) box.style.viewTransitionName = "case";
+    var move = document.startViewTransition(swap);
+    function tidy() { pickCase.style.viewTransitionName = ""; }
+    move.finished.then(tidy, tidy);
   }
 
-  /* ---------- persistence ---------- */
+  $("toBuilder").addEventListener("click", function (e) { e.preventDefault(); goTo("builder"); });
+  $("toLookup").addEventListener("click", function (e) { e.preventDefault(); goTo("lookup"); });
+  window.addEventListener("popstate", function () { showPage(pageFromHash()); });
+  window.addEventListener("hashchange", function () { showPage(pageFromHash()); });
 
+  /* ---------- saved state ----------
+     v2 is { base, add, picked }. v1 had a base plus a row of slash-joined
+     slots; it is folded into v2 so the link it made stays the same. The v1
+     entry is left alone. */
+
+  var STORE = "pathbuilder.v2";
+  var OLD_STORE = "pathbuilder.v1";
   var storageOK = true;
 
-  function state() {
-    return {
-      base: baseInput.value,
-      segs: slots.map(function (s) { return s.input.value; })
-    };
+  var base = $("base");
+  var addon = $("addon");
+  var picked = null;   /* { id, name, year, kind, poster } when the add-on came from the lookup */
+
+  function fromSlots(old) {
+    var url = String(old.base || "").trim();
+    var filled = [];
+    (old.segs || []).forEach(function (s) {
+      s = String(s || "").trim();
+      if (!/^[?&#]/.test(s)) s = s.replace(/^\/+|\/+$/g, "");
+      if (s) filled.push(s);
+    });
+    if (!filled.length) return { base: url, add: "" };
+    url = url.replace(/\/+$/, "");
+    var last = filled.pop();
+    filled.forEach(function (s) { url += /^[?&#]/.test(s) ? s : "/" + s; });
+    if (url && !/^[?&#]/.test(last)) url += "/";
+    return { base: url, add: last };
   }
 
   function apply(data) {
     if (!data) return;
-    baseInput.value = data.base || "";
-    var segs = data.segs || [];
-    setSlotCount(segs.length || DEFAULT_SLOTS);
-    for (var i = 0; i < slots.length; i++) {
-      slots[i].input.value = segs[i] || "";
-    }
+    if (data.segs) data = fromSlots(data);
+    base.value = data.base || "";
+    addon.value = data.add || "";
+    picked = data.picked || null;
+  }
+
+  function stateJson() {
+    return JSON.stringify({ base: base.value, add: addon.value, picked: picked });
+  }
+
+  function builderHash() {
+    return storageOK ? "#builder" : "#s=" + encodeURIComponent(stateJson());
   }
 
   function save() {
-    var json = JSON.stringify(state());
     if (storageOK) {
       try {
-        localStorage.setItem(KEY, json);
+        localStorage.setItem(STORE, stateJson());
         return;
-      } catch (e) {
-        storageOK = false;
-        status.textContent = "Storage blocked — setup kept in this link";
-      }
+      } catch (e) { storageOK = false; }
     }
-    try {
-      history.replaceState(null, "", "#s=" + encodeURIComponent(json));
-    } catch (e) { /* nothing else to fall back to */ }
+    /* Storage is blocked, so the setup rides in the address instead. */
+    if (!onBuilder()) return;
+    try { history.replaceState(null, "", builderHash()); } catch (e) { /* nothing else to fall back to */ }
   }
 
   function load() {
     var hash = location.hash || "";
     if (hash.indexOf("#s=") === 0) {
-      try {
-        apply(JSON.parse(decodeURIComponent(hash.slice(3))));
-        return;
-      } catch (e) { /* fall through to storage */ }
+      try { apply(JSON.parse(decodeURIComponent(hash.slice(3)))); return; } catch (e) { /* use storage */ }
     }
     try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) { apply(JSON.parse(raw)); return; }
-    } catch (e) {
-      storageOK = false;
-      status.textContent = "Storage blocked — setup kept in this link";
+      var raw = localStorage.getItem(STORE) || localStorage.getItem(OLD_STORE);
+      if (raw) apply(JSON.parse(raw));
+    } catch (e) { storageOK = false; }
+  }
+
+  /* ---------- the link ---------- */
+
+  function cleanBase() {
+    var b = base.value.trim().replace(/^\/+/, "").replace(/\s+/g, "%20");
+    if (!b) return "";
+    return /^[a-z][a-z0-9+.\-]*:\/\//i.test(b) ? b : "https://" + b;
+  }
+
+  /* The add-on is attached exactly as typed, with nothing put in between. */
+  function cleanAddon() { return addon.value.trim().replace(/\s+/g, "%20"); }
+
+  var url = $("url");
+  var go = $("go");
+  var under = $("under");
+
+  function render() {
+    var b = cleanBase();
+    var a = cleanAddon();
+    if (picked && picked.id !== a) picked = null;
+    showPicked();
+
+    url.textContent = "";
+    if (b) {
+      var link = make("a");
+      link.href = b + a;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.appendChild(document.createTextNode(b));
+      if (a) link.appendChild(make("mark", "", a));
+      url.appendChild(link);
+      go.href = b + a;
+      go.removeAttribute("aria-disabled");
+    } else {
+      url.appendChild(make("span", "none", "Type a base to start"));
+      go.removeAttribute("href");
+      go.setAttribute("aria-disabled", "true");
     }
-    setSlotCount(DEFAULT_SLOTS);
-  }
+    $("copy").disabled = !b;
 
-  /* ---------- actions ---------- */
-
-  var flashTimer = null;
-  function flash(msg) {
-    var restore = storageOK ? "Saved on this device" : "Storage blocked — setup kept in this link";
-    status.textContent = msg;
-    status.classList.add("flash");
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      status.textContent = restore;
-      status.classList.remove("flash");
-    }, 1800);
-  }
-
-  function go() {
-    if (destination) destination.click();
-  }
-
-  function copy() {
-    var url = buildUrl();
-    if (!url) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(
-        function () { flash("Copied"); },
-        function () { flash("Copy blocked — select the link above"); }
-      );
-      return;
+    if (b && a && /^[^:]+:\/\/[^\/?#]+$/.test(b) && !/^[\/?#:.]/.test(a)) {
+      under.textContent = "The add-on joins straight on. If you want a slash between them, end the base with one.";
+    } else {
+      under.textContent = "";
     }
-    flash("Copy blocked — select the link above");
   }
 
-  function clearAll() {
-    baseInput.value = "";
-    for (var i = 0; i < slots.length; i++) slots[i].input.value = "";
-    save();
-    render();
-    baseInput.focus();
-    flash("Cleared");
+  /* The case you picked stands beside the link for as long as its ID is the add-on. */
+  var shownPick = "";
+  function showPicked() {
+    var now = picked ? picked.kind + picked.id : "";
+    if (now === shownPick) return;
+    shownPick = now;
+    $("desk").classList.toggle("has", !!picked);
+    pickCase.hidden = $("pickName").hidden = !picked;
+    pickCase.textContent = "";
+    if (picked) {
+      pickCase.appendChild(movieCase(picked, "w500"));
+      $("pickName").querySelector("h2").textContent = picked.name;
+      $("pickName").querySelector("p").textContent = facts(picked) + ", ID " + picked.id;
+    }
+    if (onBuilder()) light(picked && picked.poster);
   }
 
-  baseInput.addEventListener("input", function () { render(); save(); });
-  baseInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); go(); }
+  var toldTimer = null;
+  function tell(msg) {
+    $("told").textContent = msg;
+    clearTimeout(toldTimer);
+    toldTimer = setTimeout(function () { $("told").textContent = ""; }, 2200);
+  }
+
+  function changed() { render(); save(); }
+
+  [base, addon].forEach(function (input) {
+    input.addEventListener("input", changed);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); if (go.href) go.click(); }
+    });
   });
 
-  goBtn.addEventListener("click", go);
-  copyBtn.addEventListener("click", copy);
-  clearBtn.addEventListener("click", clearAll);
-
-  addSlotBtn.addEventListener("click", function () {
-    var input = addSlot("");
-    render();
-    save();
-    if (input) input.focus();
+  $("copy").addEventListener("click", function () {
+    var text = cleanBase() + cleanAddon();
+    var failed = function () { tell("Copy was blocked. Press and hold the link instead."); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { failed(); return; }
+    navigator.clipboard.writeText(text).then(function () { tell("Copied"); }, failed);
   });
 
-  removeSlotBtn.addEventListener("click", function () {
-    var count = slots.length;
-    var hadText = removeLastSlot();
-    if (slots.length === count) return;
-    render();
-    save();
-    if (hadText) flash("Removed slot " + count + " and its text");
+  $("clear").addEventListener("click", function () {
+    base.value = "";
+    addon.value = "";
+    changed();
+    base.focus();
   });
 
   /* ---------- presets ----------
-     A device-local library of path pieces. Kept in its own storage entry so it
-     survives clearing the builder and never rides along in a shared link. */
+     Kept in their own storage entry so clearing the boxes never touches them. */
 
   var PRESET_STORE = "pathbuilder.presets";
   var MAX_PRESETS = 40;
-
-  var presetInput = document.getElementById("presetInput");
-  var addPresetBtn = document.getElementById("addPreset");
-  var presetList = document.getElementById("presetList");
-
   var presets = [];
+  var baseMenu = $("baseMenu");
+  var presetInput = $("presetInput");
 
   function loadPresets() {
     try {
-      var raw = localStorage.getItem(PRESET_STORE);
-      var parsed = raw ? JSON.parse(raw) : [];
-      presets = Object.prototype.toString.call(parsed) === "[object Array]" ? parsed : [];
-    } catch (e) {
-      presets = [];
-    }
+      var parsed = JSON.parse(localStorage.getItem(PRESET_STORE) || "[]");
+      presets = Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (e) { presets = []; }
   }
 
   function savePresets() {
-    try {
-      localStorage.setItem(PRESET_STORE, JSON.stringify(presets));
-    } catch (e) { /* storage is blocked; the list stays for this visit only */ }
-  }
-
-  function sendToTarget(value, label) {
-    var slot = parseInt(target.value, 10);
-    if (isNaN(slot) || !slots[slot]) slot = 0;
-    if (!slots[slot]) return;
-    slots[slot].input.value = String(value);
-    render();
-    save();
-    flash(label + " → slot " + (slot + 1));
+    try { localStorage.setItem(PRESET_STORE, JSON.stringify(presets)); } catch (e) { /* this visit only */ }
   }
 
   function renderPresets() {
-    fillAllPickers();
-    presetList.textContent = "";
+    baseMenu.textContent = "";
+    baseMenu.appendChild(new Option(presets.length ? "Presets" : "No presets", ""));
+    presets.forEach(function (p) { baseMenu.appendChild(new Option(p, p)); });
+    baseMenu.disabled = !presets.length;
 
-    if (!presets.length) {
-      var hint = document.createElement("p");
-      hint.className = "msg";
-      hint.textContent = "Nothing saved yet. Add a piece you use often — watch, ip, dp — and it appears in every row's menu.";
-      presetList.appendChild(hint);
-      return;
-    }
+    $("presetHint").textContent = presets.length
+      ? "Tap one to put it in the add-on. For the base, use the menu beside it."
+      : "Save a link or a piece of one here, then drop it into either box.";
 
-    presets.forEach(function (value, index) {
-      var chip = document.createElement("span");
-      chip.className = "preset";
-
-      var use = document.createElement("span");
-      use.className = "val";
-      use.textContent = value;
-
-      var kill = document.createElement("button");
-      kill.type = "button";
-      kill.className = "kill";
-      kill.textContent = "×";
-      kill.setAttribute("aria-label", "Delete preset " + value);
-      kill.addEventListener("click", function () {
-        presets.splice(index, 1);
+    var chips = $("chips");
+    chips.textContent = "";
+    presets.forEach(function (p, i) {
+      var chip = make("span", "chip");
+      var use = make("button", "", p);
+      use.type = "button";
+      use.addEventListener("click", function () { addon.value = p; changed(); });
+      var drop = make("button", "drop");
+      drop.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
+      drop.type = "button";
+      drop.setAttribute("aria-label", "Delete preset " + p);
+      drop.addEventListener("click", function () {
+        presets.splice(i, 1);
         savePresets();
         renderPresets();
-        flash("Deleted " + value);
       });
-
       chip.appendChild(use);
-      chip.appendChild(kill);
-      presetList.appendChild(chip);
+      chip.appendChild(drop);
+      chips.appendChild(chip);
     });
   }
 
-  function addPreset() {
-    var value = presetInput.value.trim().replace(/^\/+|\/+$/g, "");
-    if (!value) { presetInput.focus(); return; }
-
-    for (var i = 0; i < presets.length; i++) {
-      if (presets[i] === value) {
-        presetInput.value = "";
-        flash(value + " is already saved");
-        return;
-      }
-    }
-
-    if (presets.length >= MAX_PRESETS) {
-      flash("Preset list is full at " + MAX_PRESETS + " — delete one first");
-      return;
-    }
-
-    presets.push(value);
-    savePresets();
-    renderPresets();
-    presetInput.value = "";
-    presetInput.focus();
-    flash("Saved " + value);
-  }
-
-  addPresetBtn.addEventListener("click", addPreset);
-  presetInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); addPreset(); }
+  baseMenu.addEventListener("change", function () {
+    var value = baseMenu.value;
+    baseMenu.selectedIndex = 0;
+    if (!value) return;
+    base.value = value;
+    changed();
   });
 
-  /* ---------- TMDB lookup ----------
-     The key is held in its own storage entry and is deliberately kept out of
-     the link fallback above, so a shared setup never carries the credential. */
+  $("presetForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    /* Slashes are kept: nothing adds them for you any more. */
+    var value = presetInput.value.trim();
+    if (!value) { presetInput.focus(); return; }
+    if (presets.indexOf(value) < 0) {
+      if (presets.length >= MAX_PRESETS) {
+        $("presetHint").textContent = "You have " + MAX_PRESETS + " presets, which is the limit. Delete one first.";
+        return;
+      }
+      presets.push(value);
+      savePresets();
+      renderPresets();
+    }
+    presetInput.value = "";
+  });
+
+  /* ---------- TMDB ----------
+     The key has its own storage entry and never goes into the address. It is
+     entered once; the form only returns if TMDB rejects the saved key. */
 
   var KEY_STORE = "pathbuilder.tmdbkey";
-  var IMG = "https://image.tmdb.org/t/p/w92";
+  var IMG = "https://image.tmdb.org/t/p/";
+  var visitKey = "";
 
-  var keyInput = document.getElementById("key");
-  var keyBar = document.getElementById("keyBar");
-  var keySaved = document.getElementById("keySaved");
-  var saveKeyBtn = document.getElementById("saveKey");
-  var cancelKeyBtn = document.getElementById("cancelKey");
-  /* There is no Change control: the key is entered once. The form only comes
-     back if TMDB itself rejects the stored key, which is the one case where a
-     new one is genuinely needed. */
-  var editingKey = false;
-  var qInput = document.getElementById("q");
-  var searchBtn = document.getElementById("searchBtn");
-  var results = document.getElementById("results");
-
-  function firstEmptySlot() {
-    for (var i = 0; i < slots.length; i++) {
-      if (!slots[i].input.value.trim()) return i;
-    }
-    return slots.length - 1;
-  }
-
-  /* Keep the destination dropdown in step with the slot count, holding the
-     user's pick when it still exists. */
-  function syncTarget() {
-    var wanted = target.value === "" ? null : parseInt(target.value, 10);
-    target.textContent = "";
-    for (var i = 0; i < slots.length; i++) {
-      var opt = document.createElement("option");
-      opt.value = String(i);
-      opt.textContent = "slot " + (i + 1);
-      target.appendChild(opt);
-    }
-    if (wanted !== null && wanted >= 0 && wanted < slots.length) {
-      target.value = String(wanted);
-    } else {
-      target.value = String(firstEmptySlot());
-    }
-  }
+  var q = $("q");
+  var shelf = $("shelf");
+  var say = $("say");
+  var more = $("more");
 
   function readKey() {
+    if (visitKey) return visitKey;
     try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; }
   }
 
-  /* A saved key is only ever replaced, never cleared by opening this form, so a
-     stray tap on Change costs nothing. */
-  function showKeyState() {
-    var has = !!readKey();
-    keyBar.hidden = has && !editingKey;
-    keySaved.hidden = !has || editingKey;
-    cancelKeyBtn.hidden = !has;
+  function askForKey(text) {
+    var ask = !!text;
+    $("keyBox").hidden = !ask;
+    $("searchForm").hidden = ask;
+    $("shelfSection").hidden = ask;
+    $("keyText").textContent = text || "";
   }
 
-  function message(text, bad) {
-    results.textContent = "";
-    var p = document.createElement("p");
-    p.className = "msg" + (bad ? " bad" : "");
-    p.textContent = text;
-    results.appendChild(p);
-  }
+  $("keyBox").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var k = $("key").value.trim();
+    if (!k) { $("key").focus(); return; }
+    visitKey = k;
+    try { localStorage.setItem(KEY_STORE, k); } catch (err) { /* works until the page closes */ }
+    $("key").value = "";
+    askForKey("");
+    run(1);
+  });
+
+  function kind() { return document.querySelector('input[name="kind"]:checked').value; }
 
   /* TMDB issues two credentials: a v3 key (query parameter) and a v4 read
      access token (bearer header). Accept either and use the right transport. */
-  function request(key, query) {
+  function request(query, type, page) {
+    var key = readKey();
     var isToken = key.split(".").length === 3 && key.length > 80;
-    var url = "https://api.themoviedb.org/3/search/multi?include_adult=false&query=" +
-      encodeURIComponent(query);
+    var address = "https://api.themoviedb.org/3/" + (query
+      ? "search/" + (type === "all" ? "multi" : type) + "?include_adult=false&query=" + encodeURIComponent(query) + "&"
+      : "trending/" + type + "/week?") + "page=" + page;
     var opts = { headers: { accept: "application/json" } };
-    if (isToken) {
-      opts.headers.Authorization = "Bearer " + key;
-    } else {
-      url += "&api_key=" + encodeURIComponent(key);
-    }
-    return fetch(url, opts);
+    if (isToken) opts.headers.Authorization = "Bearer " + key;
+    else address += "&api_key=" + encodeURIComponent(key);
+    return fetch(address, opts);
   }
 
-  function useResult(id) {
-    sendToTarget(id, "ID " + id);
-  }
-
-  /* search/multi returns movies, shows and people in one list, each labelled
-     by media_type and using its own title and date fields. */
-  function normalizeHit(m) {
-    if (m.media_type !== "movie" && m.media_type !== "tv") return null;
-    var isTv = m.media_type === "tv";
+  /* Mixed lists label each hit with media_type and include people; the movie
+     and TV searches leave the label off. */
+  function tidyHit(m, type) {
+    var k = m.media_type || type;
+    if (k !== "movie" && k !== "tv") return null;
+    var tv = k === "tv";
     return {
-      id: m.id,
-      kind: isTv ? "TV" : "Movie",
-      name: (isTv ? m.name || m.original_name : m.title || m.original_title) || "Untitled",
-      year: String(isTv ? m.first_air_date || "" : m.release_date || "").slice(0, 4),
+      id: String(m.id),
+      kind: k,
+      name: (tv ? m.name || m.original_name : m.title || m.original_title) || "Untitled",
+      year: String((tv ? m.first_air_date : m.release_date) || "").slice(0, 4),
       poster: m.poster_path || ""
     };
   }
 
-  function renderResults(list, query) {
-    results.textContent = "";
+  function facts(hit) { return (hit.kind === "tv" ? "TV" : "Movie") + (hit.year ? ", " + hit.year : ""); }
 
-    var hits = [];
-    for (var i = 0; i < list.length; i++) {
-      var h = normalizeHit(list[i]);
-      if (h) hits.push(h);
+  function pick(hit, box) {
+    addon.value = hit.id;
+    picked = hit;
+    changed();
+    goTo("builder", box);
+  }
+
+  /* A 3D keep case with the real poster on its front and wrapped round its spine. */
+  function movieCase(hit, size) {
+    var box = make("span", "case " + hit.kind);
+    var turn = make("span", "box");
+    var front = make("span", "front");
+    var sleeve = make("span", "sleeve");
+    var spine = make("span", "spine");
+
+    function plain() {
+      box.classList.add("plain");
+      sleeve.textContent = "";
+      sleeve.appendChild(make("b", "", hit.name));
+      Array.prototype.forEach.call(spine.querySelectorAll("img"), function (i) { i.remove(); });
     }
-
-    if (!hits.length) {
-      message("No movies or shows matched “" + query + "”. Try fewer words or the original title.");
-      return;
-    }
-
-    hits.slice(0, 8).forEach(function (m) {
-      var row = document.createElement("div");
-      row.className = "result";
-
-      if (m.poster) {
-        var img = document.createElement("img");
-        img.src = IMG + m.poster;
+    if (hit.poster) {
+      [sleeve, spine].forEach(function (face) {
+        var img = make("img");
         img.alt = "";
         img.loading = "lazy";
-        row.appendChild(img);
-      } else {
-        var blank = document.createElement("div");
-        blank.className = "no-art";
-        row.appendChild(blank);
-      }
+        img.draggable = false;
+        img.src = IMG + size + hit.poster;
+        if (face === sleeve) img.addEventListener("error", plain);
+        face.appendChild(img);
+      });
+    } else plain();
+    spine.appendChild(make("span", "", hit.name));
 
-      var meta = document.createElement("div");
-      meta.className = "meta";
-
-      var name = document.createElement("span");
-      name.className = "name";
-      name.textContent = m.name;
-      meta.appendChild(name);
-
-      var sub = document.createElement("span");
-      sub.className = "sub";
-
-      var chip = document.createElement("span");
-      chip.className = "chip";
-      chip.textContent = m.kind;
-      sub.appendChild(chip);
-
-      if (m.year) {
-        var yr = document.createElement("span");
-        yr.textContent = m.year;
-        sub.appendChild(yr);
-      }
-
-      var idEl = document.createElement("b");
-      idEl.textContent = m.id;
-      sub.appendChild(idEl);
-
-      meta.appendChild(sub);
-      row.appendChild(meta);
-
-      var use = document.createElement("button");
-      use.className = "btn";
-      use.type = "button";
-      use.textContent = "Use";
-      use.addEventListener("click", function () { useResult(m.id); });
-      row.appendChild(use);
-
-      results.appendChild(row);
-    });
+    front.appendChild(sleeve);
+    turn.appendChild(front);
+    turn.appendChild(spine);
+    turn.appendChild(make("span", "roof"));
+    box.appendChild(make("span", "floor"));
+    box.appendChild(turn);
+    return box;
   }
 
-  function search() {
-    var key = readKey();
-    if (!key) {
-      message("Paste your TMDB key above first.", true);
-      keyInput.focus();
-      return;
-    }
-    var query = qInput.value.trim();
-    if (!query) {
-      qInput.focus();
-      return;
-    }
+  function item(hit) {
+    var card = make("button", "item");
+    card.type = "button";
+    card.setAttribute("aria-label", "Use " + hit.name + ", " + facts(hit) + ", ID " + hit.id);
+    card.poster = hit.poster;
 
-    message("Searching…");
-    request(key, query).then(function (res) {
+    var stand = make("span", "stand");
+    var box = movieCase(hit, "w342");
+    stand.appendChild(box);
+    card.appendChild(stand);
+
+    var label = make("span", "label");
+    label.appendChild(make("b", "", hit.name));
+    label.appendChild(make("small", "", facts(hit)));
+    label.appendChild(make("small", "", "ID " + hit.id));
+    card.appendChild(label);
+
+    card.addEventListener("click", function () { pick(hit, box); });
+    card.addEventListener("focus", function () { light(hit.poster); });
+    return card;
+  }
+
+  /* With a mouse, the case under the pointer turns to follow it. */
+  if (window.matchMedia && window.matchMedia("(hover: hover)").matches && !calm.matches) {
+    var held = null;
+    var letGo = function () {
+      if (held) ["--ry", "--rx", "--shine"].forEach(function (p) { held.style.removeProperty(p); });
+      held = null;
+    };
+    shelf.addEventListener("pointermove", function (e) {
+      var card = e.target.closest(".item");
+      if (card !== held) { letGo(); held = card; if (card) light(card.poster); }
+      if (!card) return;
+      var r = card.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width;
+      var y = Math.min(1, (e.clientY - r.top) / r.height);
+      card.style.setProperty("--ry", (4 + x * 24).toFixed(1) + "deg");
+      card.style.setProperty("--rx", ((0.5 - y) * 9).toFixed(1) + "deg");
+      card.style.setProperty("--shine", (20 + x * 80).toFixed(0) + "%");
+    });
+    shelf.addEventListener("pointerleave", letGo);
+  }
+
+  /* ---------- room light ----------
+     A tiny copy of one poster, blurred across the whole background. */
+
+  var lamps = document.querySelectorAll("#room img");
+  var lit = "";
+  var lamp = 0;
+  function light(poster) {
+    poster = poster || "";
+    if (poster === lit) return;
+    lit = poster;
+    if (!poster) { lamps[lamp].className = ""; return; }
+    var next = lamps[1 - lamp];
+    next.onload = function () {
+      if (lit !== poster) return;
+      next.className = "on";
+      lamps[lamp].className = "";
+      lamp = 1 - lamp;
+    };
+    next.src = IMG + "w92" + poster;
+  }
+
+  /* Until something is pointed at, use whichever case is in the middle of the screen. */
+  function lightFromShelf() {
+    if (onBuilder()) return;
+    var cards = shelf.querySelectorAll("button.item");
+    var best = null;
+    var gap = Infinity;
+    var middle = window.innerHeight * 0.55;
+    for (var i = 0; i < cards.length; i++) {
+      if (!cards[i].poster) continue;
+      var r = cards[i].getBoundingClientRect();
+      var d = Math.abs(r.top + r.height / 2 - middle);
+      if (d < gap - 1) { gap = d; best = cards[i]; }
+    }
+    if (best) light(best.poster);
+  }
+  var scrolling = null;
+  window.addEventListener("scroll", function () {
+    clearTimeout(scrolling);
+    scrolling = setTimeout(lightFromShelf, 120);
+  }, { passive: true });
+
+  function ghosts() {
+    shelf.textContent = "";
+    for (var i = 0; i < 12; i++) {
+      var g = make("div", "item ghost");
+      g.setAttribute("aria-hidden", "true");
+      var stand = make("span", "stand");
+      stand.appendChild(movieCase({ name: "", kind: "movie" }, ""));
+      g.appendChild(stand);
+      g.appendChild(make("span", "label"));
+      shelf.appendChild(g);
+    }
+  }
+
+  function tellShelf(text) {
+    say.textContent = text || "";
+    say.hidden = !text;
+  }
+
+  function fail(text) {
+    shelf.textContent = "";
+    more.hidden = true;
+    tellShelf(text);
+  }
+
+  var turn = 0;       /* only the newest request may draw */
+  var nextPage = 0;
+  var started = false;
+
+  function run(page) {
+    if (!readKey()) { askForKey("Paste your TMDB API key to start. It stays in this browser and you only do this once."); return; }
+    started = true;
+    var mine = ++turn;
+    var query = q.value.trim();
+    var type = kind();
+
+    $("shelfTitle").textContent = query ? "Results for “" + query + "”" : "Trending this week";
+    if (page === 1) {
+      tellShelf("");
+      if (!shelf.children.length) ghosts();
+    }
+    shelf.setAttribute("aria-busy", "true");
+    more.disabled = true;
+
+    request(query, type, page).then(function (res) {
+      if (mine !== turn) return null;
       if (res.status === 401) {
-        editingKey = true;
-        showKeyState();
-        message("TMDB rejected the saved key. Paste a working one above to replace it.", true);
+        askForKey("TMDB rejected the saved key. Paste a working one to replace it.");
+        $("key").focus();
         return null;
       }
-      if (!res.ok) {
-        message("TMDB returned an error (" + res.status + "). Try again in a moment.", true);
-        return null;
-      }
+      if (res.status === 429) { fail("TMDB is getting too many requests. Wait a few seconds, then search again."); return null; }
+      if (!res.ok) { fail("TMDB returned an error (" + res.status + "). Try again in a moment."); return null; }
       return res.json();
     }).then(function (data) {
-      if (data) renderResults(data.results || [], query);
+      if (!data || mine !== turn) return;
+      var hits = (data.results || []).map(function (m) { return tidyHit(m, type); }).filter(Boolean);
+      if (page === 1) shelf.textContent = "";
+      hits.forEach(function (h) { shelf.appendChild(item(h)); });
+      if (page === 1) lightFromShelf();
+      nextPage = page < (data.total_pages || 1) ? page + 1 : 0;
+      more.hidden = !nextPage;
+      if (!shelf.children.length) {
+        tellShelf(nextPage
+          ? "No movies or shows on this page of results. Show more, or try a different title."
+          : "Nothing matched. Try fewer words or the original title.");
+      } else tellShelf("");
     })["catch"](function () {
-      message("Couldn't reach TMDB. If this is the published phone copy, lookups are blocked there — run the search in the desktop copy.", true);
+      if (mine === turn) fail("Couldn't reach TMDB. Check your connection, then search again.");
+    }).then(function () {
+      if (mine !== turn) return;
+      shelf.removeAttribute("aria-busy");
+      more.disabled = false;
     });
   }
 
-  saveKeyBtn.addEventListener("click", function () {
-    var k = keyInput.value.trim();
-    if (!k) { keyInput.focus(); return; }
-    try {
-      localStorage.setItem(KEY_STORE, k);
-      keyInput.value = "";
-      editingKey = false;
-      showKeyState();
-      flash("Key saved");
-    } catch (e) {
-      message("This browser won't let the page store the key, so it can't be kept between visits.", true);
-    }
-  });
+  function startShelf() { if (!started) run(1); }
 
-  cancelKeyBtn.addEventListener("click", function () {
-    editingKey = false;
-    keyInput.value = "";
-    showKeyState();
+  var typing = null;
+  q.addEventListener("input", function () {
+    $("wipe").hidden = !q.value;
+    clearTimeout(typing);
+    typing = setTimeout(function () { run(1); }, 350);
   });
+  $("searchForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    clearTimeout(typing);
+    run(1);
+    /* Drop the phone keyboard so the results are visible. */
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) q.blur();
+  });
+  $("wipe").addEventListener("click", function () {
+    q.value = "";
+    $("wipe").hidden = true;
+    clearTimeout(typing);
+    run(1);
+    q.focus();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="kind"]'), function (r) {
+    r.addEventListener("change", function () { run(1); });
+  });
+  more.addEventListener("click", function () { if (nextPage) run(nextPage); });
 
-  keyInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); saveKeyBtn.click(); }
-  });
-  qInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); search(); }
-  });
-  searchBtn.addEventListener("click", search);
+  /* ---------- start ---------- */
 
-  wirePicker(basePicker, baseInput);
   loadPresets();
   load();
   render();
-  showKeyState();
   renderPresets();
+  if (pageFromHash() === "builder") showPage("builder");
+  else { document.title = "TMDB lookup"; startShelf(); }
   checkForUpdate();
 })();
 </script>
